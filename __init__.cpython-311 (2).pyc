@@ -1,0 +1,36 @@
+from src.services.discount_strategy import get_discount_strategy
+class OrderManager:
+    def __init__(self, user_service, inventory_service,
+                 pricing_service, email_service, repository):
+        self.user_service = user_service
+        self.inventory_service = inventory_service
+        self.pricing_service = pricing_service
+        self.email_service = email_service
+        self.repository = repository
+
+    def create_order(self, user_id, items, promo_code=None):
+        self.user_service.validate_user(user_id)
+
+        self.inventory_service.validate_items(items)
+
+        discount = get_discount_strategy(promo_code)
+
+        total = self.pricing_service.calculate_total(
+            items, self.inventory_service, discount
+        )
+
+        self.inventory_service.reduce_stock(items)
+
+        order = {
+            "id": len(self.repository.orders) + 1,
+            "user": user_id,
+            "items": items,
+            "total": total
+        }
+
+        self.repository.save(order)
+
+        email = self.user_service.get_email(user_id)
+        self.email_service.send(email, f"Order confirmed: {total:.2f}")
+
+        return order
